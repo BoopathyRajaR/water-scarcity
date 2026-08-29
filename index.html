@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day Zero — When the City Wakes Up Dry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@400;600;800&family=Work+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sand:#F1E7D2;
+    --sand-dark:#E4D6B8;
+    --soil:#2B2118;
+    --clay:#8C7A5B;
+    --water:#1B6E8C;
+    --water-deep:#0F4A61;
+    --alert:#C1440E;
+    --leaf:#4C7A3D;
+    --crack: rgba(43,33,24,0.08);
+    --radius: 4px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--sand);
+    color:var(--soil);
+    font-family:'Work Sans', sans-serif;
+    line-height:1.5;
+    overflow-x:hidden;
+  }
+  h1,h2,h3{ font-family:'Bitter', serif; font-weight:800; letter-spacing:-0.01em; }
+  .mono{ font-family:'IBM Plex Mono', monospace; }
+  a{ color:inherit; }
+  :focus-visible{ outline:3px solid var(--water); outline-offset:2px; }
+
+  /* ---------- Water gauge signature element ---------- */
+  #gauge{
+    position:fixed;
+    right:14px;
+    top:50%;
+    transform:translateY(-50%);
+    width:34px;
+    height:220px;
+    border:2px solid var(--soil);
+    border-radius:20px;
+    background:var(--sand-dark);
+    z-index:500;
+    overflow:hidden;
+    box-shadow:3px 3px 0 var(--soil);
+  }
+  #gauge-fill{
+    position:absolute;
+    bottom:0; left:0; right:0;
+    height:70%;
+    background:linear-gradient(180deg, var(--water) 0%, var(--water-deep) 100%);
+    transition:height 0.15s linear;
+  }
+  #gauge-label{
+    position:fixed;
+    right:8px;
+    top:calc(50% + 116px);
+    transform:translateY(0);
+    font-size:0.65rem;
+    text-align:center;
+    width:46px;
+    z-index:500;
+    color:var(--clay);
+  }
+  @media (max-width:720px){ #gauge, #gauge-label{ display:none; } }
+
+  /* ---------- Nav ---------- */
+  nav{
+    position:sticky; top:0; z-index:400;
+    display:flex; justify-content:space-between; align-items:center;
+    padding:16px 6vw;
+    background:rgba(241,231,210,0.92);
+    backdrop-filter:blur(6px);
+    border-bottom:2px solid var(--soil);
+  }
+  nav .brand{ font-family:'Bitter',serif; font-weight:800; font-size:1.15rem; }
+  nav .brand span{ color:var(--water); }
+  nav ul{ list-style:none; display:flex; gap:22px; }
+  nav a{ text-decoration:none; font-weight:500; font-size:0.92rem; }
+  nav a:hover{ color:var(--water); }
+  @media (max-width:720px){ nav ul{ gap:12px; font-size:0.8rem;} }
+
+  /* ---------- Hero ---------- */
+  header.hero{
+    padding:14vh 6vw 10vh;
+    position:relative;
+    border-bottom:2px solid var(--crack);
+    background-image:
+      linear-gradient(var(--crack) 1px, transparent 1px),
+      linear-gradient(90deg, var(--crack) 1px, transparent 1px);
+    background-size:38px 38px;
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    color:var(--alert);
+    font-size:0.85rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    margin-bottom:18px;
+    display:inline-block;
+    border:1px solid var(--alert);
+    padding:4px 10px;
+    border-radius:20px;
+  }
+  .hero h1{
+    font-size:clamp(2.4rem, 7vw, 5.2rem);
+    line-height:0.98;
+    max-width:14ch;
+  }
+  .hero h1 .num{ color:var(--water); }
+  .hero p.lede{
+    max-width:56ch;
+    margin-top:22px;
+    font-size:1.1rem;
+    color:#4a3f30;
+  }
+  .hero-ctas{ margin-top:34px; display:flex; gap:14px; flex-wrap:wrap; }
+  .btn{
+    display:inline-block;
+    padding:13px 22px;
+    border-radius:var(--radius);
+    font-weight:600;
+    text-decoration:none;
+    border:2px solid var(--soil);
+    cursor:pointer;
+    font-size:0.95rem;
+    transition:transform 0.12s ease;
+    background:none;
+    font-family:'Work Sans', sans-serif;
+  }
+  .btn:hover{ transform:translate(-2px,-2px); box-shadow:3px 3px 0 var(--soil); }
+  .btn-primary{ background:var(--water); color:#fff; border-color:var(--water-deep); }
+  .btn-alert{ background:var(--alert); color:#fff; border-color:#8f3009; }
+
+  section{ padding:9vh 6vw; }
+  .section-head{ margin-bottom:44px; max-width:60ch; }
+  .section-head .kicker{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:0.78rem; text-transform:uppercase; letter-spacing:0.08em;
+    color:var(--clay); display:block; margin-bottom:8px;
+  }
+  .section-head h2{ font-size:clamp(1.6rem,3.4vw,2.4rem); }
+
+  /* ---------- Dashboard ---------- */
+  #dashboard{ background:var(--sand-dark); }
+  .sim-tag{
+    display:inline-block; margin-top:10px;
+    font-family:'IBM Plex Mono',monospace; font-size:0.72rem;
+    background:var(--soil); color:var(--sand); padding:3px 9px; border-radius:3px;
+  }
+  .grid-cards{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(220px,1fr));
+    gap:18px;
+  }
+  .card{
+    background:var(--sand);
+    border:2px solid var(--soil);
+    border-radius:var(--radius);
+    padding:22px;
+    box-shadow:4px 4px 0 var(--crack);
+  }
+  .card .stat{ font-family:'IBM Plex Mono',monospace; font-size:2.3rem; font-weight:600; color:var(--water-deep); }
+  .card .stat.low{ color:var(--alert); }
+  .card .label{ font-size:0.85rem; color:var(--clay); margin-top:4px; }
+  .bar-track{ height:10px; background:var(--sand-dark); border-radius:6px; margin-top:12px; overflow:hidden; border:1px solid var(--soil); }
+  .bar-fill{ height:100%; background:var(--water); }
+
+  .zones{ margin-top:34px; }
+  table{ width:100%; border-collapse:collapse; }
+  th,td{ text-align:left; padding:10px 8px; border-bottom:1px solid var(--crack); font-size:0.92rem; }
+  th{ font-family:'IBM Plex Mono',monospace; font-size:0.75rem; text-transform:uppercase; color:var(--clay); }
+  .pill{ padding:2px 9px; border-radius:20px; font-size:0.75rem; font-weight:600; }
+  .pill.crit{ background:var(--alert); color:#fff; }
+  .pill.warn{ background:#E8B23D; color:var(--soil); }
+  .pill.ok{ background:var(--leaf); color:#fff; }
+
+  /* ---------- Solutions ---------- */
+  .sol-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(250px,1fr));
+    gap:18px;
+  }
+  .sol-card{
+    border:2px solid var(--soil);
+    border-radius:var(--radius);
+    padding:22px;
+    background:var(--sand);
+    border-left:6px solid var(--leaf);
+  }
+  .sol-card h3{ font-size:1.05rem; margin-bottom:6px; }
+  .sol-card p{ font-size:0.9rem; color:#4a3f30; }
+  .sol-card .impact{ margin-top:10px; font-family:'IBM Plex Mono',monospace; font-size:0.72rem; color:var(--leaf); }
+
+  /* ---------- Emergency ---------- */
+  #emergency{ background:var(--soil); color:var(--sand); }
+  #emergency .section-head .kicker{ color:#d6a884; }
+  #emergency .section-head h2{ color:var(--sand); }
+  #emergency .note{
+    font-size:0.85rem; color:#c9bda3; max-width:60ch; margin-top:10px;
+    border-left:3px solid var(--alert); padding-left:12px;
+  }
+  .contact-grid{
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(230px,1fr)); gap:16px; margin-top:32px;
+  }
+  .contact-card{
+    background:#3a2e20; border-radius:var(--radius); padding:20px;
+    border:1px solid #55452f;
+  }
+  .contact-card h3{ font-size:0.95rem; color:var(--sand); margin-bottom:6px; }
+  .contact-card .num{
+    font-family:'IBM Plex Mono',monospace; font-size:1.5rem; color:#EDBFA0; font-weight:600;
+  }
+  .contact-card .num a{ text-decoration:none; color:inherit; }
+  .contact-card p{ font-size:0.8rem; color:#b4a68a; margin-top:6px; }
+
+  /* ---------- Tips ---------- */
+  #tips{ text-align:left; }
+  .tip-box{
+    border:2px dashed var(--soil);
+    border-radius:var(--radius);
+    padding:28px;
+    max-width:640px;
+    background:var(--sand-dark);
+  }
+  .tip-box .tip-text{ font-size:1.15rem; font-weight:500; min-height:3.2em; }
+  .tip-box button{ margin-top:16px; }
+
+  /* ---------- Assistant ---------- */
+  #assistant-launch{
+    position:fixed; bottom:22px; left:22px; z-index:600;
+    background:var(--water); color:#fff; border:none; border-radius:50px;
+    padding:14px 20px; font-weight:600; cursor:pointer; box-shadow:3px 3px 0 var(--water-deep);
+    font-family:'Work Sans',sans-serif; font-size:0.9rem;
+  }
+  #assistant-panel{
+    position:fixed; bottom:22px; left:22px; z-index:700;
+    width:min(340px, 88vw); max-height:70vh; overflow-y:auto;
+    background:var(--sand); border:2px solid var(--soil); border-radius:8px;
+    box-shadow:6px 6px 0 var(--soil);
+    display:none; flex-direction:column;
+  }
+  #assistant-panel.open{ display:flex; }
+  #assistant-panel .ap-head{
+    background:var(--soil); color:var(--sand); padding:14px 16px;
+    display:flex; justify-content:space-between; align-items:center;
+    font-family:'Bitter',serif; font-weight:800; font-size:1rem;
+  }
+  #assistant-panel .ap-head button{ background:none; border:none; color:var(--sand); font-size:1.2rem; cursor:pointer; }
+  #ap-body{ padding:16px; font-size:0.9rem; }
+  .ap-option{
+    display:block; width:100%; text-align:left; padding:10px 12px; margin-bottom:8px;
+    border:1px solid var(--soil); border-radius:4px; background:#fff; cursor:pointer; font-size:0.85rem;
+  }
+  .ap-option:hover{ background:var(--sand-dark); }
+  .ap-answer{
+    background:var(--sand-dark); border-left:4px solid var(--water); padding:12px; border-radius:4px; margin-bottom:12px; font-size:0.85rem;
+  }
+  .ap-back{ font-size:0.78rem; color:var(--water); background:none; border:none; cursor:pointer; text-decoration:underline; padding:0; }
+
+  footer{ padding:6vh 6vw; text-align:center; color:var(--clay); font-size:0.82rem; }
+</style>
+</head>
+<body>
+
+<div id="gauge" aria-hidden="true"><div id="gauge-fill"></div></div>
+<div id="gauge-label" class="mono" aria-hidden="true">CITY RESERVE</div>
+
+<nav>
+  <div class="brand">DAY <span>ZERO</span></div>
+  <ul>
+    <li><a href="#dashboard">Dashboard</a></li>
+    <li><a href="#solutions">Solutions</a></li>
+    <li><a href="#tips">Tips</a></li>
+    <li><a href="#emergency">Emergency</a></li>
+  </ul>
+</nav>
+
+<header class="hero">
+  <span class="eyebrow">Simulated crisis briefing</span>
+  <h1>The city wakes up <span class="num">70%</span> short of water.</h1>
+  <p class="lede">Every tap runs slower this morning. Reservoirs are near their lowest recorded levels, and rationing zones are already active. This page collects what residents can do right now — and who to call if the tap runs dry.</p>
+  <div class="hero-ctas">
+    <a href="#solutions" class="btn btn-primary">See the solutions</a>
+    <a href="#emergency" class="btn btn-alert">Emergency contacts</a>
+  </div>
+</header>
+
+<section id="dashboard">
+  <div class="section-head">
+    <span class="kicker">Situation room</span>
+    <h2>What today's water crisis looks like</h2>
+    <span class="sim-tag">⚠ SIMULATED DATA — for hackathon demo, not live readings</span>
+  </div>
+
+  <div class="grid-cards">
+    <div class="card">
+      <div class="stat low" id="reserveStat">30%</div>
+      <div class="label">Reservoir capacity remaining</div>
+      <div class="bar-track"><div class="bar-fill" id="reserveBar" style="width:30%; background:var(--alert);"></div></div>
+    </div>
+    <div class="card">
+      <div class="stat" id="daysStat">6</div>
+      <div class="label">Estimated days of supply left</div>
+      <div class="bar-track"><div class="bar-fill" style="width:20%;"></div></div>
+    </div>
+    <div class="card">
+      <div class="stat">3×</div>
+      <div class="label">Daily demand vs. safe supply</div>
+      <div class="bar-track"><div class="bar-fill" style="width:85%; background:var(--alert);"></div></div>
+    </div>
+    <div class="card">
+      <div class="stat" style="color:var(--leaf);">4</div>
+      <div class="label">Active community relief points</div>
+      <div class="bar-track"><div class="bar-fill" style="width:55%; background:var(--leaf);"></div></div>
+    </div>
+  </div>
+
+  <div class="zones">
+    <table>
+      <thead><tr><th>Zone</th><th>Supply window</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>North Ward</td><td>5:00 – 7:00 AM</td><td><span class="pill crit">Critical</span></td></tr>
+        <tr><td>Old Town</td><td>6:00 – 8:00 AM</td><td><span class="pill warn">Rationed</span></td></tr>
+        <tr><td>Riverside</td><td>5:30 – 9:00 AM</td><td><span class="pill warn">Rationed</span></td></tr>
+        <tr><td>Hilltop Colony</td><td>Tanker only</td><td><span class="pill crit">Critical</span></td></tr>
+        <tr><td>South Industrial</td><td>All day, capped</td><td><span class="pill ok">Stable</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="solutions">
+  <div class="section-head">
+    <span class="kicker">Response plan</span>
+    <h2>Solutions, from tonight to next year</h2>
+  </div>
+  <div class="sol-grid">
+    <div class="sol-card">
+      <h3>Fix leaks first</h3>
+      <p>A single dripping tap wastes ~15 litres a day. Household and municipal leak audits are the cheapest, fastest recovery available.</p>
+      <div class="impact">IMPACT: HIGH · COST: LOW</div>
+    </div>
+    <div class="sol-card">
+      <h3>Rainwater harvesting</h3>
+      <p>Rooftop catchment + storage tanks can cover a large share of non-drinking household demand, even in short monsoon windows.</p>
+      <div class="impact">IMPACT: HIGH · COST: MEDIUM</div>
+    </div>
+    <div class="sol-card">
+      <h3>Greywater reuse</h3>
+      <p>Redirect sink, shower and laundry water to flushing and irrigation instead of the drain. Cuts fresh-water draw significantly.</p>
+      <div class="impact">IMPACT: MEDIUM · COST: LOW</div>
+    </div>
+    <div class="sol-card">
+      <h3>Tiered rationing schedules</h3>
+      <p>Publishing clear, predictable supply windows per zone (like the table above) prevents panic-drawing and evens out demand spikes.</p>
+      <div class="impact">IMPACT: MEDIUM · COST: LOW</div>
+    </div>
+    <div class="sol-card">
+      <h3>Drip irrigation for urban farms</h3>
+      <p>Community and rooftop farms switching from flood to drip irrigation can cut agricultural water use by up to half.</p>
+      <div class="impact">IMPACT: MEDIUM · COST: MEDIUM</div>
+    </div>
+    <div class="sol-card">
+      <h3>Community wells & tanker coordination</h3>
+      <p>Shared, monitored groundwater points plus a public tanker schedule stop the "every household for itself" scramble.</p>
+      <div class="impact">IMPACT: HIGH · COST: MEDIUM</div>
+    </div>
+    <div class="sol-card">
+      <h3>Leak-report hotline &amp; app</h3>
+      <p>A single number/app for residents to report burst pipes turns thousands of eyes into an early-warning network for the utility.</p>
+      <div class="impact">IMPACT: HIGH · COST: LOW</div>
+    </div>
+    <div class="sol-card">
+      <h3>Long-term: desalination / recycling plants</h3>
+      <p>Capital-heavy, but for coastal or chronically dry cities, treated wastewater reuse and desalination remove dependence on rainfall entirely.</p>
+      <div class="impact">IMPACT: HIGH · COST: HIGH</div>
+    </div>
+  </div>
+</section>
+
+<section id="tips">
+  <div class="section-head">
+    <span class="kicker">Do this today</span>
+    <h2>Quick conservation tip</h2>
+  </div>
+  <div class="tip-box">
+    <div class="tip-text mono" id="tipText">Turn off the tap while brushing your teeth — it saves up to 6 litres a minute.</div>
+    <button class="btn btn-primary" id="nextTip">Next tip →</button>
+  </div>
+</section>
+
+<section id="emergency">
+  <div class="section-head">
+    <span class="kicker">If the tap runs dry</span>
+    <h2>Emergency contacts</h2>
+    <p class="note">These are placeholder numbers for the demo — swap in your city's actual water board, disaster-management, and tanker-dispatch lines before this goes live.</p>
+  </div>
+  <div class="contact-grid">
+    <div class="contact-card">
+      <h3>City Water Board — Emergency</h3>
+      <div class="num"><a href="tel:1800000001">1800-000-001</a></div>
+      <p>Burst pipes, zero-supply reports, tanker requests. 24/7.</p>
+    </div>
+    <div class="contact-card">
+      <h3>Disaster Management Helpline</h3>
+      <div class="num"><a href="tel:1078">1078</a></div>
+      <p>City/district disaster control room — for large-scale outages.</p>
+    </div>
+    <div class="contact-card">
+      <h3>General Emergency</h3>
+      <div class="num"><a href="tel:112">112</a></div>
+      <p>For any life-threatening emergency situation.</p>
+    </div>
+    <div class="contact-card">
+      <h3>Leak &amp; Pipeline Reporting</h3>
+      <div class="num"><a href="tel:1800000002">1800-000-002</a></div>
+      <p>Report a visible leak, burst main, or illegal tapping.</p>
+    </div>
+    <div class="contact-card">
+      <h3>Community Relief Coordinator</h3>
+      <div class="num"><a href="tel:1800000003">1800-000-003</a></div>
+      <p>Find your nearest relief point or request a home delivery for elderly/disabled residents.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  Built for a hackathon on urban water scarcity · All data on this page is simulated for demo purposes.
+</footer>
+
+<!-- Assistant launcher -->
+<button id="assistant-launch">💧 Quick help</button>
+<div id="assistant-panel">
+  <div class="ap-head">
+    <span>Quick Help</span>
+    <button id="ap-close" aria-label="Close">×</button>
+  </div>
+  <div id="ap-body"></div>
+</div>
+
+<script>
+/* ---------------- Water gauge: drains as you scroll ---------------- */
+const gaugeFill = document.getElementById('gauge-fill');
+function updateGauge(){
+  const scrollTop = window.scrollY;
+  const docHeight = document.body.scrollHeight - window.innerHeight;
+  const pct = docHeight > 0 ? scrollTop / docHeight : 0;
+  const remaining = Math.max(4, 90 - pct * 86); // 90% down to 4%
+  gaugeFill.style.height = remaining + '%';
+}
+window.addEventListener('scroll', updateGauge);
+updateGauge();
+
+/* ---------------- Tip rotator ---------------- */
+const tips = [
+  "Turn off the tap while brushing your teeth — it saves up to 6 litres a minute.",
+  "Fix a dripping tap today — one drip per second wastes over 11,000 litres a year.",
+  "Reuse the water from rinsing vegetables to water your plants.",
+  "Shift laundry to a full load only — half loads waste water and detergent.",
+  "Cover open buckets and tanks to cut evaporation loss, especially at midday.",
+  "Sweep driveways and yards instead of hosing them down.",
+  "Install a simple bucket under your shower while water heats up, then reuse it.",
+  "Check your water meter at night and again in the morning — any change means a hidden leak.",
+  "Collect monsoon runoff from your roof; even a 500L drum makes a difference.",
+  "Report public leaks immediately — a single street-side burst pipe can waste more than 1,000 households combined."
+];
+let tipIndex = 0;
+const tipText = document.getElementById('tipText');
+document.getElementById('nextTip').addEventListener('click', () => {
+  tipIndex = (tipIndex + 1) % tips.length;
+  tipText.textContent = tips[tipIndex];
+});
+
+/* ---------------- Dashboard mini "sim" ---------------- */
+// Purely cosmetic drift so the numbers feel alive without pretending to be real telemetry.
+let reserve = 30;
+setInterval(() => {
+  reserve += (Math.random() - 0.6); // slow drift downward on average
+  reserve = Math.max(18, Math.min(34, reserve));
+  document.getElementById('reserveStat').textContent = Math.round(reserve) + '%';
+  document.getElementById('reserveBar').style.width = reserve + '%';
+}, 4000);
+
+/* ---------------- Guided assistant (button-tree, no free text) ---------------- */
+const flow = {
+  root: {
+    prompt: "What do you need help with?",
+    options: [
+      { label: "My tap has no water", next: "noWater" },
+      { label: "I want to report a leak", next: "reportLeak" },
+      { label: "I need a water tanker", next: "tanker" },
+      { label: "How can I save water today?", next: "saveWater" },
+      { label: "Where's my nearest relief point?", next: "reliefPoint" }
+    ]
+  },
+  noWater: {
+    prompt: "No water at your tap right now:",
+    answer: "Check the schedule in the Dashboard section first — your zone may just be outside its supply window. If you're inside the window and still dry, call the City Water Board Emergency line: 1800-000-001.",
+    options: [ { label: "Show me the schedule", scrollTo: "dashboard" } ]
+  },
+  reportLeak: {
+    prompt: "Reporting a leak:",
+    answer: "Call the Leak & Pipeline Reporting line at 1800-000-002, or note the nearest landmark/address. Fast reports on burst mains can save thousands of litres.",
+    options: [ { label: "See emergency contacts", scrollTo: "emergency" } ]
+  },
+  tanker: {
+    prompt: "Requesting a tanker:",
+    answer: "Call the Community Relief Coordinator at 1800-000-003 with your zone name and household count. Priority is given to zones marked Critical on the dashboard.",
+    options: [ { label: "Check zone status", scrollTo: "dashboard" } ]
+  },
+  saveWater: {
+    prompt: "Saving water today:",
+    answer: "Small daily habits add up fastest — see the rotating tips section for one you can act on right now.",
+    options: [ { label: "Show me a tip", scrollTo: "tips" } ]
+  },
+  reliefPoint: {
+    prompt: "Finding a relief point:",
+    answer: "There are 4 active community relief points today. Call the Community Relief Coordinator at 1800-000-003 to be directed to the nearest one for your zone.",
+    options: [ { label: "See emergency contacts", scrollTo: "emergency" } ]
+  }
+};
+
+const apBody = document.getElementById('ap-body');
+const apPanel = document.getElementById('assistant-panel');
+
+function renderNode(key){
+  const node = flow[key];
+  let html = '';
+  if(node.answer){
+    html += `<div class="ap-answer">${node.answer}</div>`;
+  } else {
+    html += `<p style="margin-bottom:10px; font-weight:600;">${node.prompt}</p>`;
+  }
+  node.options.forEach(opt => {
+    if(opt.next){
+      html += `<button class="ap-option" data-next="${opt.next}">${opt.label}</button>`;
+    } else if(opt.scrollTo){
+      html += `<button class="ap-option" data-scroll="${opt.scrollTo}">${opt.label}</button>`;
+    }
+  });
+  if(key !== 'root'){
+    html += `<button class="ap-back">← Back to menu</button>`;
+  }
+  apBody.innerHTML = html;
+
+  apBody.querySelectorAll('[data-next]').forEach(btn=>{
+    btn.addEventListener('click', ()=> renderNode(btn.dataset.next));
+  });
+  apBody.querySelectorAll('[data-scroll]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      apPanel.classList.remove('open');
+      document.getElementById(btn.dataset.scroll).scrollIntoView({behavior:'smooth'});
+    });
+  });
+  const backBtn = apBody.querySelector('.ap-back');
+  if(backBtn) backBtn.addEventListener('click', ()=> renderNode('root'));
+}
+
+document.getElementById('assistant-launch').addEventListener('click', ()=>{
+  apPanel.classList.add('open');
+  renderNode('root');
+});
+document.getElementById('ap-close').addEventListener('click', ()=>{
+  apPanel.classList.remove('open');
+});
+</script>
+
+</body>
+</html>
